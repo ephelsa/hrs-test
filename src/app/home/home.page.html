@@ -22,10 +22,15 @@
     </div>
 
     <ion-list>
-      <ion-item *ngFor="let item of data">
-        <ion-icon name="radio-outline" [style.color]="item.rssi | signalColor" />
-        <ion-label> {{item.device.name}} {{item.localName ? "(" + item.localName + ")": null}}</ion-label>
-        <p>{{item.device.deviceId}}</p>
+      <ion-item *ngFor="let item of data" button (click)="pairDevice(item.device.deviceId)">
+        <div style="display: 'flex'; flex-direction: column;">
+          <div style="display: flex; flex-direction: row;">
+            <ion-icon name="radio-outline" [style.color]="item.rssi | signalColor" [style.margin-right]="'4px'" />
+            <ion-label>{{item.device.name}} {{item.localName ? "(" + item.localName + ")": null}}</ion-label>
+            <p>{{item.device.deviceId}}</p>
+          </div>
+          <ion-badge color="success" *ngIf="isDeviceConnected(item.device.deviceId)">Connected</ion-badge>
+        </div>
       </ion-item>
     </ion-list>
   </div>

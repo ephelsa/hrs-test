@@ -1,6 +1,7 @@
-import { ChangeDetectorRef, Component, OnInit, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit, signal } from '@angular/core';
 import { BluetoothService } from './services/ble/bluetooth.service';
 import { HomeState } from './models/home-state';
+import { interval, Subscription } from 'rxjs';
 import { ScanResult } from '@capacitor-community/bluetooth-le';
 
 @Component({
@@ -8,10 +9,16 @@ import { ScanResult } from '@capacitor-community/bluetooth-le';
   templateUrl: 'home.page.html',
   styleUrls: ['home.page.scss'],
 })
-export class HomePage implements OnInit {
+export class HomePage implements OnInit, OnDestroy {
   state: HomeState = "loading";
   errorMsg: string | undefined = undefined;
   data: Set<ScanResult> = new Set();
+  devicesIdConnected: string[] = [];
+
+  isConnecting: boolean = false;
+
+  checkDevicesConnectedSub!: Subscription;
+  scanningDevicesSub!: Subscription | undefined;
 
   constructor(
     private changeDetector: ChangeDetectorRef,
@@ -23,6 +30,7 @@ export class HomePage implements OnInit {
       .then(() => {
         console.debug("BleClient intialized.");
         this.startScanning();
+        this.checkDevicesConnected();
       })
       .catch((e) => {
         this.state = "error";
@@ -31,9 +39,27 @@ export class HomePage implements OnInit {
       });
   }
 
+  ngOnDestroy(): void {
+    this.scanningDevicesSub?.unsubscribe?.();
+    this.checkDevicesConnectedSub.unsubscribe();
+  }
+
+  pairDevice(deviceId: string) {
+    if (this.isConnecting) return;
+
+    this.isConnecting = true;
+    this.changeDetector.detectChanges();
+    this.bluetoothService.connectDevice(deviceId);
+  }
+
+  isDeviceConnected(deviceId: string): boolean {
+    // return deviceId in this.devicesIdConnected; // This is not working... lol. Perhaps `in` checks type too. Idk, skipping to save time.
+    return this.devicesIdConnected.find((e) => e == deviceId) !== undefined;
+  }
+
   private startScanning() {
     const result = this.bluetoothService.scanDevices();
-    result?.success?.subscribe({
+    this.scanningDevicesSub = result?.success?.subscribe({
       next: (newDevice) => {
         if (newDevice) {
           this.data = new Set([...this.data, newDevice]);
@@ -43,5 +69,17 @@ export class HomePage implements OnInit {
       error: (err) => this.errorMsg = err,
       complete: () => this.state = "completed",
     });
+  }
+
+  private checkDevicesConnected() {
+    this.checkDevicesConnectedSub = interval(3_000).subscribe(() =>
+      this.bluetoothService.devicesConnected().subscribe({
+        next: (devicesId) => {
+          this.devicesIdConnected = devicesId;
+          this.changeDetector.detectChanges();
+        },
+        error: (err) => this.errorMsg = err,
+      })
+    );
   }
 }

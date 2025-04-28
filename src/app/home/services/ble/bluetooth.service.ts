@@ -18,26 +18,51 @@ export class BluetoothService {
   }
 
   scanDevices(): AppResult<Observable<ScanResult | undefined>> {
-    const devicesSubject$ = new BehaviorSubject<ScanResult | undefined>(undefined);
+    const device$ = new BehaviorSubject<ScanResult | undefined>(undefined);
 
     try {
       this.bleClient.requestLEScan(
         { scanMode: ScanMode.SCAN_MODE_LOW_LATENCY, },
         (result) => {
           if (result.device.name) {
-            devicesSubject$.next(result);
+            device$.next(result);
           }
         },
       );
 
       setTimeout(async () => {
         await this.bleClient.stopLEScan();
-        devicesSubject$.complete();
+        device$.complete();
       }, MAX_SCAN_TIME_IN_MILLIS);
     } catch (e) {
       return { error: e };
     }
 
-    return { success: devicesSubject$ };
+    return { success: device$ };
   }
+
+  connectDevice(deviceId: string): AppResult<Observable<boolean>> {
+    const isConnected$ = new BehaviorSubject<boolean>(false);
+    const error$ = new BehaviorSubject<any | undefined>(undefined);
+
+    this.bleClient.connect(deviceId)
+      .then(() => isConnected$.next(true))
+      .catch((e) => {
+        isConnected$.next(false);
+        error$.next(e);
+      });
+
+    return { success: isConnected$, error: error$ };
+  }
+
+  devicesConnected(): Observable<string[]> {
+    const connections$ = new BehaviorSubject<string[]>([]);
+
+    this.bleClient.getConnectedDevices([])
+      .then((value) => connections$.next(value.map((e) => e.deviceId)))
+      .catch((reason) => console.error("Error retrieving connected devices:", reason));
+
+    return connections$;
+  }
+
 }
