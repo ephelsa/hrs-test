@@ -23,8 +23,7 @@ Well, the project is designed to allow connections with BLE devices, because all
 
 For my tests, I've used my TV and my piano Roland FP-30X.
 
-
-[![Demo](./media/video.mp4)]()
+[Demo](https://github.com/ephelsa/hrs-test/blob/main/media/video.mp4)
 
 ## Comments
 
