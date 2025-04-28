@@ -1,0 +1,1 @@
+export type HomeState = "loading" | "completed" | "error";
