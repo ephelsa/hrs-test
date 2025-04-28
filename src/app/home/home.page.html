@@ -19,17 +19,40 @@
 
       <h1 *ngIf="state == 'loading'">Looking for Bluetooth devices...</h1>
       <h1 *ngIf="state == 'completed'">All devices found:</h1>
+
+      <ion-toast [isOpen]="currentParsedChar !== ''" [message]="'Parsed value:' + currentParsedChar" [duration]="700" />
     </div>
 
     <ion-list>
-      <ion-item *ngFor="let item of data" button (click)="pairDevice(item.device.deviceId)">
+      <ion-item *ngFor="let item of data">
         <div style="display: 'flex'; flex-direction: column;">
+          <ion-badge color="success" *ngIf="isDeviceConnected(item.device.deviceId)">Connected</ion-badge>
           <div style="display: flex; flex-direction: row;">
             <ion-icon name="radio-outline" [style.color]="item.rssi | signalColor" [style.margin-right]="'4px'" />
             <ion-label>{{item.device.name}} {{item.localName ? "(" + item.localName + ")": null}}</ion-label>
+            <br>
             <p>{{item.device.deviceId}}</p>
           </div>
-          <ion-badge color="success" *ngIf="isDeviceConnected(item.device.deviceId)">Connected</ion-badge>
+          <ion-button (click)="pairDevice(item.device.deviceId)">
+            {{ isDeviceConnected(item.device.deviceId) ? "Disconnect" : "Connect" }}
+          </ion-button>
+          <div *ngIf="availableServices.get(item.device.deviceId)">
+            <h1>Available services:</h1>
+            <ion-list>
+              <ion-item *ngFor="let service of availableServices.get(item.device.deviceId)">
+                <div style="display: 'flex'; flex-direction: column;">
+                  <h2>{{service.uuid}}:</h2>
+                  <ion-list>
+                    <ion-item *ngFor="let char of service.characteristics" button
+                      (click)="readCharacteristic(item.device.deviceId, service.uuid, char.uuid)">
+                      <ion-label>{{char.uuid}}</ion-label> <!-- Click interaction with this one-->
+                    </ion-item>
+                  </ion-list>
+                </div>
+              </ion-item>
+
+            </ion-list>
+          </div>
         </div>
       </ion-item>
     </ion-list>

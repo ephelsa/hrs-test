@@ -1,8 +1,9 @@
 import { Inject, Injectable } from '@angular/core';
-import { BleClientInterface, ScanMode, ScanResult } from '@capacitor-community/bluetooth-le';
+import { BleClientInterface, BleService, ScanMode, ScanResult } from '@capacitor-community/bluetooth-le';
 import { BLE_CLIENT } from './ble-client.token';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { AppResult } from 'src/app/core/models/app-result';
+import { ConnectDeviceResult } from '../../models/connect-device-result';
 
 const MAX_SCAN_TIME_IN_MILLIS = 60_000; // 60 seconds
 
@@ -41,18 +42,59 @@ export class BluetoothService {
     return { success: device$ };
   }
 
-  connectDevice(deviceId: string): AppResult<Observable<boolean>> {
-    const isConnected$ = new BehaviorSubject<boolean>(false);
+  connectDevice(deviceId: string): AppResult<Observable<ConnectDeviceResult | undefined>> {
+    const isConnected$ = new BehaviorSubject<ConnectDeviceResult | undefined>(undefined);
     const error$ = new BehaviorSubject<any | undefined>(undefined);
 
     this.bleClient.connect(deviceId)
-      .then(() => isConnected$.next(true))
+      .then(() => {
+        this.getServices(deviceId).subscribe({
+          next: (value) => isConnected$.next({
+            isConnected: true,
+            services: value.filter((e) => e.characteristics.filter(c => c.properties.read)),
+          }),
+        });
+      })
       .catch((e) => {
-        isConnected$.next(false);
+        isConnected$.next({ isConnected: false, services: [] });
         error$.next(e);
       });
 
     return { success: isConnected$, error: error$ };
+  }
+
+  getServices(deviceId: string): BehaviorSubject<BleService[]> {
+    const services$ = new BehaviorSubject<BleService[]>([]);
+
+    const fetchServices = () => {
+      this.bleClient.getServices(deviceId).then((result) => services$.next(result));
+    }
+
+    this.bleClient.discoverServices(deviceId).then(async () => fetchServices())
+
+    return services$;
+  }
+
+  readCharacteristic(
+    deviceId: string,
+    service: string,
+    characteristic: string,
+  ): AppResult<Observable<string | undefined>> {
+    const parsed$ = new BehaviorSubject<string | undefined>(undefined);
+    const error$ = new BehaviorSubject<any | undefined>(undefined);
+
+    const decoder = new TextDecoder('utf-8');
+
+    this.bleClient.read(deviceId, service, characteristic).then((result) => {
+      try {
+        const text = decoder.decode(new Uint8Array(result.buffer));
+        parsed$.next(text);
+      } catch (e) {
+        error$.next(e);
+      }
+    });
+
+    return { success: parsed$, error: error$, };
   }
 
   devicesConnected(): Observable<string[]> {
@@ -64,5 +106,4 @@ export class BluetoothService {
 
     return connections$;
   }
-
 }

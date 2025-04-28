@@ -2,7 +2,7 @@ import { ChangeDetectorRef, Component, OnDestroy, OnInit, signal } from '@angula
 import { BluetoothService } from './services/ble/bluetooth.service';
 import { HomeState } from './models/home-state';
 import { interval, Subscription } from 'rxjs';
-import { ScanResult } from '@capacitor-community/bluetooth-le';
+import { BleService, ScanResult } from '@capacitor-community/bluetooth-le';
 
 @Component({
   selector: 'app-home',
@@ -14,11 +14,13 @@ export class HomePage implements OnInit, OnDestroy {
   errorMsg: string | undefined = undefined;
   data: Set<ScanResult> = new Set();
   devicesIdConnected: string[] = [];
-
-  isConnecting: boolean = false;
+  availableServices = new Map<string, BleService[]>();
+  currentParsedChar: string = "";
 
   checkDevicesConnectedSub!: Subscription;
   scanningDevicesSub!: Subscription | undefined;
+  connectSub!: Subscription | undefined;
+  charSub!: Subscription | undefined;
 
   constructor(
     private changeDetector: ChangeDetectorRef,
@@ -42,19 +44,32 @@ export class HomePage implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.scanningDevicesSub?.unsubscribe?.();
     this.checkDevicesConnectedSub.unsubscribe();
+    this.connectSub?.unsubscribe();
+    this.charSub?.unsubscribe();
   }
 
   pairDevice(deviceId: string) {
-    if (this.isConnecting) return;
+    const result = this.bluetoothService.connectDevice(deviceId);
 
-    this.isConnecting = true;
-    this.changeDetector.detectChanges();
-    this.bluetoothService.connectDevice(deviceId);
+    this.connectSub = result.success?.subscribe({
+      next: (value) => {
+        this.availableServices.set(deviceId, value?.services ?? []);
+        this.changeDetector.detectChanges();
+      }
+    });
   }
 
   isDeviceConnected(deviceId: string): boolean {
     // return deviceId in this.devicesIdConnected; // This is not working... lol. Perhaps `in` checks type too. Idk, skipping to save time.
     return this.devicesIdConnected.find((e) => e == deviceId) !== undefined;
+  }
+
+  readCharacteristic(deviceId: string, service: string, characteristic: string) {
+    this.bluetoothService.readCharacteristic(deviceId, service, characteristic).success?.subscribe({
+      next: (value) => {
+        this.currentParsedChar = value ?? "";
+      }
+    });
   }
 
   private startScanning() {
