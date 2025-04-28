@@ -63,6 +63,10 @@ export class BluetoothService {
     return { success: isConnected$, error: error$ };
   }
 
+  disconnectDevice(deviceId: string) {
+    this.bleClient.disconnect(deviceId);
+  }
+
   getServices(deviceId: string): BehaviorSubject<BleService[]> {
     const services$ = new BehaviorSubject<BleService[]>([]);
 
@@ -106,4 +110,5 @@ export class BluetoothService {
 
     return connections$;
   }
+
 }

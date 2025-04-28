@@ -48,15 +48,14 @@ export class HomePage implements OnInit, OnDestroy {
     this.charSub?.unsubscribe();
   }
 
-  pairDevice(deviceId: string) {
-    const result = this.bluetoothService.connectDevice(deviceId);
+  toggleConnection(deviceId: string) {
+    if (this.isDeviceConnected(deviceId)) {
+      this.disconnectDevice(deviceId);
+      this.availableServices.delete(deviceId);
+      return;
+    }
 
-    this.connectSub = result.success?.subscribe({
-      next: (value) => {
-        this.availableServices.set(deviceId, value?.services ?? []);
-        this.changeDetector.detectChanges();
-      }
-    });
+    this.connectDevice(deviceId);
   }
 
   isDeviceConnected(deviceId: string): boolean {
@@ -70,6 +69,21 @@ export class HomePage implements OnInit, OnDestroy {
         this.currentParsedChar = value ?? "";
       }
     });
+  }
+
+  private connectDevice(deviceId: string) {
+    const result = this.bluetoothService.connectDevice(deviceId);
+
+    this.connectSub = result.success?.subscribe({
+      next: (value) => {
+        this.availableServices.set(deviceId, value?.services ?? []);
+        this.changeDetector.detectChanges();
+      }
+    });
+  }
+
+  private disconnectDevice(deviceId: string) {
+    this.bluetoothService.disconnectDevice(deviceId);
   }
 
   private startScanning() {
